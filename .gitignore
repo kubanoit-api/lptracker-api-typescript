@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.tgz
+*.tsbuildinfo
+
+# local secrets — never commit
+.env
+.env.*
+!.env.example

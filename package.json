@@ -1,0 +1,52 @@
+{
+  "name": "@kubanoit-api/lptracker",
+  "version": "0.1.0",
+  "description": "LPTracker CRM API client for TypeScript (Bun and Node)",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kubanoit-api/lptracker-api-typescript.git"
+  },
+  "bugs": {
+    "url": "https://github.com/kubanoit-api/lptracker-api-typescript/issues"
+  },
+  "homepage": "https://github.com/kubanoit-api/lptracker-api-typescript#readme",
+  "keywords": [
+    "lptracker",
+    "crm",
+    "sdk",
+    "api",
+    "typescript"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "prepack": "bun run build",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "bun test",
+    "check": "bun run typecheck && bun run test && bun run build"
+  },
+  "dependencies": {
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.2.0",
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
