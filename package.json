@@ -1,6 +1,6 @@
 {
   "name": "@kubanerd/lptracker",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "LPTracker CRM API client for TypeScript (Bun and Node)",
   "type": "module",
   "license": "MIT",
