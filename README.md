@@ -5,7 +5,7 @@ TypeScript client for the LPTracker CRM API (`direct.lptracker.ru`, API 1.0) for
 ## Install
 
 ```bash
-bun add @kubanerd/lptracker
+npm install @kubanerd/lptracker
 ```
 
 ## Quick start
