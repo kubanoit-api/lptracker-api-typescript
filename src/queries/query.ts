@@ -32,9 +32,7 @@ export function flatten(prefix: string, value: unknown, out: Pair[]): void {
     return;
   }
   if (typeof value === "string") {
-    if (value !== "") {
-      out.push([prefix, value]);
-    }
+    out.push([prefix, value]);
     return;
   }
   out.push([prefix, String(value)]);

@@ -98,18 +98,39 @@ describe("LpTrackerClient", () => {
     expect((second as ApiError).code).toBe(503);
   });
 
-  test("non-success with valid non-envelope body is ApiError with status code", async () => {
-    const { client } = clientWith([{ status: 500, body: '"oops"' }]);
-    const error = await client.staff.list().catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(ApiError);
-    expect((error as ApiError).code).toBe(500);
-    expect((error as ApiError).kind()).toBe("server");
+  test("non-success without error envelope is TransportError with the http status", async () => {
+    const json = await clientWith([{ status: 500, body: '"oops"' }]).client.staff.list().catch((e: unknown) => e);
+    expect(json).toBeInstanceOf(TransportError);
+    expect((json as TransportError).status).toBe(500);
+    expect((json as TransportError).kind()).toBe("server");
+    const html = await clientWith([{ status: 502, body: "<h1>502 Bad Gateway</h1>" }]).client.staff.list().catch((e: unknown) => e);
+    expect(html).toBeInstanceOf(TransportError);
+    expect((html as TransportError).status).toBe(502);
+    expect((html as TransportError).message).toContain("502 Bad Gateway");
   });
 
-  test("non-success with non-json body is DecodeError", async () => {
-    const { client } = clientWith([{ status: 502, body: "<html>oops</html>" }]);
+  test("success with non-json body is DecodeError", async () => {
+    const { client } = clientWith([{ status: 200, body: "<html>oops</html>" }]);
     const error = await client.staff.list().catch((e: unknown) => e);
     expect(error).toBeInstanceOf(DecodeError);
+  });
+
+  test("unauthorized clears the token so the next request logs in again", async () => {
+    const denied = { body: JSON.stringify({ status: "error", errors: [{ code: 401, message: "not authorized" }] }) };
+    const { client, sent } = clientWith([denied, LOGIN, ok([])], { login: "a@b.c", password: "pw" });
+    client.setToken("stale");
+    const error = await client.projects.list().catch((e: unknown) => e);
+    expect((error as ApiError).isUnauthorized()).toBe(true);
+    expect(client.token).toBe("");
+    expect(await client.projects.list()).toEqual([]);
+    expect(routes(sent)).toEqual(["GET https://example.test/projects", "POST https://example.test/login", "GET https://example.test/projects"]);
+  });
+
+  test("unauthorized with a token-only client keeps the token", async () => {
+    const { client } = clientWith([{ body: JSON.stringify({ status: "error", errors: [{ code: 401, message: "not authorized" }] }) }]);
+    const error = await client.projects.list().catch((e: unknown) => e);
+    expect((error as ApiError).isUnauthorized()).toBe(true);
+    expect(client.token).toBe("tok");
   });
 
   test("network failure is TransportError", async () => {

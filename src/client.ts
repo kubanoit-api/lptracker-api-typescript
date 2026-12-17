@@ -116,15 +116,22 @@ export class LpTrackerClient implements Transport {
     } catch (error) {
       throw new TransportError(describe(error), { cause: error });
     }
-    if (status < 200 || status >= 300) {
-      try {
-        parseEnvelope(text);
-      } catch (error) {
-        throw error;
+    let result: unknown;
+    try {
+      result = parseEnvelope(text);
+    } catch (error) {
+      if (status >= 300 && !(error instanceof ApiError)) {
+        throw new TransportError(`http ${status}: ${excerpt(text)}`, { status });
       }
-      throw new ApiError(status, text);
+      if (error instanceof ApiError && error.isUnauthorized() && this.credentials !== null) {
+        this.tokenValue = "";
+      }
+      throw error;
     }
-    return parseEnvelope(text);
+    if (status >= 300) {
+      throw new TransportError(`http ${status}: ${excerpt(text)}`, { status });
+    }
+    return result;
   }
 
   async request<T>(schema: z.ZodType<T>, method: HttpMethod, path: string, options: RequestOptions = {}): Promise<T> {

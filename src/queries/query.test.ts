@@ -13,6 +13,7 @@ describe("toQuery", () => {
       empty: "",
     });
     expect(parseQuery(query)).toEqual([
+      ["empty", ""],
       ["filter[created_at_from]", "1535529725"],
       ["filter[labels][]", "157"],
       ["filter[labels][]", "158"],
