@@ -13,7 +13,8 @@ npm install @kubanerd/lptracker
 ```ts
 import { LpTrackerClient } from "@kubanerd/lptracker";
 
-const client = new LpTrackerClient({ login: "user@example.com", password: "secret", service: "My bot" });
+const { token } = await LpTrackerClient.login("user@example.com", "secret", "My bot");
+const client = new LpTrackerClient(token);
 
 const projects = await client.projects.list();
 const contact = await client.contacts.create({ project_id: projects[0].id, details: [{ type: "email", data: "a@b.c" }] });
@@ -21,11 +22,7 @@ const lead = await client.leads.create({ contact_id: contact.id });
 await client.leads.addComment(lead.id, "hello");
 ```
 
-Login happens on the first request. With an existing token:
-
-```ts
-const client = new LpTrackerClient({ token: process.env.LPTRACKER_TOKEN! });
-```
+The token expires 24h after the last request. `client.setToken(token)` replaces it on an existing client.
 
 Endpoints without a typed wrapper go through `requestRaw` / `request`:
 
@@ -40,7 +37,7 @@ Every failure is one of: `ApiError` (`code`, `message` — from the API error en
 ## Options
 
 ```ts
-new LpTrackerClient(credentials, { baseUrl, timeoutMs, fetch });
+new LpTrackerClient(token, { baseUrl, timeoutMs, fetch });
 ```
 
 ## Development

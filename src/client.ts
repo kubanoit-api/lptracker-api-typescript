@@ -12,6 +12,7 @@ import { createTasksApi, type TasksApi } from "./domains/tasks.js";
 import { createViewsApi, type ViewsApi } from "./domains/views.js";
 import { ApiError, DecodeError, TransportError } from "./errors.js";
 import { excerpt, parseEnvelope } from "./envelope.js";
+import type { LoginResult } from "./models/index.js";
 
 export type Fetch = (input: string | URL, init?: RequestInit) => Promise<Response>;
 
@@ -19,16 +20,6 @@ export interface ClientOptions {
   baseUrl?: string;
   timeoutMs?: number;
   fetch?: Fetch;
-}
-
-export type Credentials =
-  | { login: string; password: string; service?: string }
-  | { token: string };
-
-interface LoginCredentials {
-  login: string;
-  password: string;
-  service: string;
 }
 
 const defaultFetch: Fetch = (input, init) => globalThis.fetch(input, init);
@@ -48,22 +39,10 @@ export class LpTrackerClient implements Transport {
   private readonly baseUrlValue: string;
   private readonly timeoutMs: number;
   private readonly fetcher: Fetch;
-  private readonly credentials: LoginCredentials | null;
   private tokenValue: string;
-  private pendingLogin: Promise<void> | null = null;
 
-  constructor(credentials: Credentials, options: ClientOptions = {}) {
-    if ("token" in credentials) {
-      this.credentials = null;
-      this.tokenValue = credentials.token;
-    } else {
-      this.credentials = {
-        login: credentials.login,
-        password: credentials.password,
-        service: credentials.service ?? DEFAULT_SERVICE,
-      };
-      this.tokenValue = "";
-    }
+  constructor(token: string, options: ClientOptions = {}) {
+    this.tokenValue = token;
     this.baseUrlValue = options.baseUrl === undefined ? DEFAULT_BASE_URL : options.baseUrl.replace(/\/+$/, "");
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.fetcher = options.fetch ?? defaultFetch;
@@ -90,10 +69,16 @@ export class LpTrackerClient implements Transport {
     this.tokenValue = token;
   }
 
+  static login(
+    login: string,
+    password: string,
+    service: string = DEFAULT_SERVICE,
+    options: ClientOptions = {},
+  ): Promise<LoginResult> {
+    return new LpTrackerClient("", options).auth.login(login, password, service);
+  }
+
   async requestRaw(method: HttpMethod, path: string, options: RequestOptions = {}): Promise<unknown> {
-    if (path !== "/login") {
-      await this.ensureToken();
-    }
     const init: RequestInit = {
       method,
       headers: { "Content-Type": "application/json", token: this.tokenValue },
@@ -123,9 +108,6 @@ export class LpTrackerClient implements Transport {
       if (status >= 300 && !(error instanceof ApiError)) {
         throw new TransportError(`http ${status}: ${excerpt(text)}`, { status });
       }
-      if (error instanceof ApiError && error.code === 401 && this.credentials !== null) {
-        this.tokenValue = "";
-      }
       throw error;
     }
     if (status >= 300) {
@@ -136,19 +118,6 @@ export class LpTrackerClient implements Transport {
 
   async request<T>(schema: z.ZodType<T>, method: HttpMethod, path: string, options: RequestOptions = {}): Promise<T> {
     return typed(schema, await this.requestRaw(method, path, options));
-  }
-
-  private async ensureToken(): Promise<void> {
-    if (this.tokenValue !== "" || this.credentials === null) {
-      return;
-    }
-    if (this.pendingLogin === null) {
-      const { login, password, service } = this.credentials;
-      this.pendingLogin = this.auth.login(login, password, service).then(() => undefined).finally(() => {
-        this.pendingLogin = null;
-      });
-    }
-    await this.pendingLogin;
   }
 }
 

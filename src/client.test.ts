@@ -26,9 +26,9 @@ function stubFetch(replies: Reply[]) {
 const ok = (result: unknown) => ({ body: JSON.stringify({ status: "success", result }) });
 const LOGIN = ok({ token: "fresh" });
 
-function clientWith(replies: Reply[], credentials: ConstructorParameters<typeof LpTrackerClient>[0] = { token: "tok" }) {
+function clientWith(replies: Reply[], token = "tok") {
   const stub = stubFetch(replies);
-  const client = new LpTrackerClient(credentials, { baseUrl: "https://example.test/", fetch: stub.fetch });
+  const client = new LpTrackerClient(token, { baseUrl: "https://example.test/", fetch: stub.fetch });
   return { client, ...stub };
 }
 
@@ -44,39 +44,28 @@ describe("LpTrackerClient", () => {
     expect(sent[0]!.init.body).toBeUndefined();
   });
 
-  test("login and password in constructor log in on first request", async () => {
-    const { client, sent } = clientWith([LOGIN, ok([])], { login: "a@b.c", password: "pw", service: "My bot" });
-    expect(client.token).toBe("");
-    expect(await client.projects.list()).toEqual([]);
-    expect(routes(sent)).toEqual(["POST https://example.test/login", "GET https://example.test/projects"]);
-    expect(JSON.parse(sent[0]!.init.body as string)).toEqual({ login: "a@b.c", password: "pw", service: "My bot", version: "1.0" });
+  test("static login returns the token without a client", async () => {
+    const stub = stubFetch([LOGIN]);
+    const result = await LpTrackerClient.login("a@b.c", "pw", "My bot", { baseUrl: "https://example.test", fetch: stub.fetch });
+    expect(result.token).toBe("fresh");
+    expect(stub.sent[0]!.url).toBe("https://example.test/login");
+    expect(JSON.parse(stub.sent[0]!.init.body as string)).toEqual({ login: "a@b.c", password: "pw", service: "My bot", version: "1.0" });
+    expect((stub.sent[0]!.init.headers as Record<string, string>).token).toBe("");
+  });
+
+  test("setToken replaces the token for later requests", async () => {
+    const { client, sent } = clientWith([ok([]), ok([])]);
+    await client.projects.list();
+    client.setToken("fresh");
+    await client.projects.list();
+    expect((sent[0]!.init.headers as Record<string, string>).token).toBe("tok");
     expect((sent[1]!.init.headers as Record<string, string>).token).toBe("fresh");
     expect(client.token).toBe("fresh");
-  });
-
-  test("concurrent first requests share one login", async () => {
-    const { client, sent } = clientWith([LOGIN, ok([]), ok([])], { login: "a@b.c", password: "pw" });
-    await Promise.all([client.projects.list(), client.staff.list()]);
-    expect(routes(sent)).toEqual(["POST https://example.test/login", "GET https://example.test/projects", "GET https://example.test/staff"]);
-  });
-
-  test("logout clears the token so the next request logs in again", async () => {
-    const { client, sent } = clientWith([LOGIN, ok(true), LOGIN, ok([])], { login: "a@b.c", password: "pw" });
-    await client.auth.logout();
-    expect(client.token).toBe("");
-    await client.projects.list();
-    expect(routes(sent)).toEqual([
-      "POST https://example.test/login",
-      "POST https://example.test/logout",
-      "POST https://example.test/login",
-      "GET https://example.test/projects",
-    ]);
   });
 
   test("auth.login and auth.logout are plain endpoints", async () => {
     const { client, sent } = clientWith([ok({ token: "x" }), ok(true)]);
     expect(await client.auth.login("a@b.c", "pw")).toEqual({ token: "x", account_id: null, expires_at: null });
-    expect(client.token).toBe("x");
     await client.auth.logout();
     expect(routes(sent)).toEqual(["POST https://example.test/login", "POST https://example.test/logout"]);
   });
@@ -115,29 +104,11 @@ describe("LpTrackerClient", () => {
     expect(error).toBeInstanceOf(DecodeError);
   });
 
-  test("unauthorized clears the token so the next request logs in again", async () => {
-    const denied = { body: JSON.stringify({ status: "error", errors: [{ code: 401, message: "not authorized" }] }) };
-    const { client, sent } = clientWith([denied, LOGIN, ok([])], { login: "a@b.c", password: "pw" });
-    client.setToken("stale");
-    const error = await client.projects.list().catch((e: unknown) => e);
-    expect((error as ApiError).code).toBe(401);
-    expect(client.token).toBe("");
-    expect(await client.projects.list()).toEqual([]);
-    expect(routes(sent)).toEqual(["GET https://example.test/projects", "POST https://example.test/login", "GET https://example.test/projects"]);
-  });
-
-  test("unauthorized with a token-only client keeps the token", async () => {
-    const { client } = clientWith([{ body: JSON.stringify({ status: "error", errors: [{ code: 401, message: "not authorized" }] }) }]);
-    const error = await client.projects.list().catch((e: unknown) => e);
-    expect((error as ApiError).code).toBe(401);
-    expect(client.token).toBe("tok");
-  });
-
   test("network failure is TransportError without status", async () => {
     const fetch = (async () => {
       throw new TypeError("connection refused");
     }) as unknown as Fetch;
-    const client = new LpTrackerClient({ token: "tok" }, { fetch });
+    const client = new LpTrackerClient("tok", { fetch });
     const error = await client.projects.list().catch((e: unknown) => e);
     expect(error).toBeInstanceOf(TransportError);
     expect((error as TransportError).status).toBeUndefined();

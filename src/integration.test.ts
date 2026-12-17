@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { LpTrackerClient } from "./client.js";
-import { ApiError } from "./errors.js";
 
 const env = process.env;
 const login = env.LPTRACKER_LOGIN ?? "";
@@ -11,17 +10,13 @@ const enabled = (login !== "" && password !== "") || token !== "";
 describe.skipIf(!enabled)("live API", () => {
   let client: LpTrackerClient | undefined;
 
-  beforeAll(() => {
-    client = token !== "" ? new LpTrackerClient({ token }) : new LpTrackerClient({ login, password, service: "lptracker-api-typescript integration test" });
+  beforeAll(async () => {
+    const resolved = token !== "" ? token : (await LpTrackerClient.login(login, password, "lptracker-api-typescript integration test")).token;
+    client = new LpTrackerClient(resolved);
   });
 
   afterAll(async () => {
-    if (client === undefined) return;
-    try {
-      await client.auth.logout();
-    } catch (error) {
-      if (!(error instanceof ApiError)) throw error;
-    }
+    await client?.auth.logout();
   });
 
   test("projects.list", async () => {
