@@ -1,17 +1,17 @@
-# @kubanoit-api/lptracker
+# @kubanerd/lptracker
 
 TypeScript client for the LPTracker CRM API (`direct.lptracker.ru`, API 1.0) for Bun and Node 18+.
 
 ## Install
 
 ```bash
-bun add @kubanoit-api/lptracker
+bun add @kubanerd/lptracker
 ```
 
 ## Quick start
 
 ```ts
-import { LpTrackerClient } from "@kubanoit-api/lptracker";
+import { LpTrackerClient } from "@kubanerd/lptracker";
 
 const client = new LpTrackerClient({ login: "user@example.com", password: "secret", service: "My bot" });
 
