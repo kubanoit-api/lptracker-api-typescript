@@ -86,15 +86,16 @@ describe("LpTrackerClient", () => {
     const error = await client.projects.get(1).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).code).toBe(404);
-    expect((error as ApiError).kind()).toBe("not_found");
+    expect((error as ApiError).message).toBe("not found");
   });
 
-  test("http 503 and rate limited envelope are ApiError", async () => {
+  test("rate limited envelope is ApiError with code 503", async () => {
     const limited = { body: JSON.stringify({ status: "error", errors: [{ code: 503, message: "slow" }] }) };
     const first = await clientWith([limited]).client.projects.list().catch((e: unknown) => e);
-    expect((first as ApiError).isRateLimited()).toBe(true);
+    expect(first).toBeInstanceOf(ApiError);
+    expect((first as ApiError).code).toBe(503);
     const second = await clientWith([{ status: 503, body: limited.body }]).client.projects.list().catch((e: unknown) => e);
-    expect((second as ApiError).isRateLimited()).toBe(true);
+    expect(second).toBeInstanceOf(ApiError);
     expect((second as ApiError).code).toBe(503);
   });
 
@@ -102,7 +103,6 @@ describe("LpTrackerClient", () => {
     const json = await clientWith([{ status: 500, body: '"oops"' }]).client.staff.list().catch((e: unknown) => e);
     expect(json).toBeInstanceOf(TransportError);
     expect((json as TransportError).status).toBe(500);
-    expect((json as TransportError).kind()).toBe("server");
     const html = await clientWith([{ status: 502, body: "<h1>502 Bad Gateway</h1>" }]).client.staff.list().catch((e: unknown) => e);
     expect(html).toBeInstanceOf(TransportError);
     expect((html as TransportError).status).toBe(502);
@@ -120,7 +120,7 @@ describe("LpTrackerClient", () => {
     const { client, sent } = clientWith([denied, LOGIN, ok([])], { login: "a@b.c", password: "pw" });
     client.setToken("stale");
     const error = await client.projects.list().catch((e: unknown) => e);
-    expect((error as ApiError).isUnauthorized()).toBe(true);
+    expect((error as ApiError).code).toBe(401);
     expect(client.token).toBe("");
     expect(await client.projects.list()).toEqual([]);
     expect(routes(sent)).toEqual(["GET https://example.test/projects", "POST https://example.test/login", "GET https://example.test/projects"]);
@@ -129,18 +129,18 @@ describe("LpTrackerClient", () => {
   test("unauthorized with a token-only client keeps the token", async () => {
     const { client } = clientWith([{ body: JSON.stringify({ status: "error", errors: [{ code: 401, message: "not authorized" }] }) }]);
     const error = await client.projects.list().catch((e: unknown) => e);
-    expect((error as ApiError).isUnauthorized()).toBe(true);
+    expect((error as ApiError).code).toBe(401);
     expect(client.token).toBe("tok");
   });
 
-  test("network failure is TransportError", async () => {
+  test("network failure is TransportError without status", async () => {
     const fetch = (async () => {
       throw new TypeError("connection refused");
     }) as unknown as Fetch;
     const client = new LpTrackerClient({ token: "tok" }, { fetch });
     const error = await client.projects.list().catch((e: unknown) => e);
     expect(error).toBeInstanceOf(TransportError);
-    expect((error as TransportError).kind()).toBeUndefined();
+    expect((error as TransportError).status).toBeUndefined();
   });
 
   test("schema mismatch is DecodeError", async () => {

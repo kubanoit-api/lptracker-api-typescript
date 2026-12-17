@@ -18,7 +18,7 @@ describe("parseEnvelope", () => {
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).code).toBe(401);
     expect((error as ApiError).message).toBe("Invalid login or password");
-    expect((error as ApiError).isUnauthorized()).toBe(true);
+    expect((error as ApiError).code).toBe(401);
 
     error = caught(() => parseEnvelope('{"status":"error","errors":["boom"]}'));
     expect(error).toBeInstanceOf(ApiError);
@@ -38,9 +38,9 @@ describe("parseEnvelope", () => {
     expect(caught(() => parseEnvelope("<html>"))).toBeInstanceOf(DecodeError);
   });
 
-  test("rate limited envelope", () => {
+  test("rate limited envelope keeps the code", () => {
     const error = caught(() => parseEnvelope('{"status":"error","errors":[{"code":503,"message":"slow down"}]}')) as ApiError;
-    expect(error.isRateLimited()).toBe(true);
+    expect(error.code).toBe(503);
   });
 });
 

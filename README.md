@@ -35,7 +35,7 @@ const value = await client.requestRaw("GET", "/lead/123/list", { query: "offset=
 
 ## Errors
 
-Every failure is a subclass of `LpTrackerError`: `ApiError` (`code`, `message`, `kind()`), `DecodeError` (`detail`, `body`), `TransportError` (`cause`).
+Every failure is one of: `ApiError` (`code`, `message` — from the API error envelope), `TransportError` (`status` — HTTP status, `cause`), `DecodeError` (`detail`, `body`).
 
 ## Options
 

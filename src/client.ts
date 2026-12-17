@@ -123,7 +123,7 @@ export class LpTrackerClient implements Transport {
       if (status >= 300 && !(error instanceof ApiError)) {
         throw new TransportError(`http ${status}: ${excerpt(text)}`, { status });
       }
-      if (error instanceof ApiError && error.isUnauthorized() && this.credentials !== null) {
+      if (error instanceof ApiError && error.code === 401 && this.credentials !== null) {
         this.tokenValue = "";
       }
       throw error;
