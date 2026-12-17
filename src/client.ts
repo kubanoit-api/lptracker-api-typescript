@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { DEFAULT_BASE_URL, DEFAULT_SERVICE, DEFAULT_TIMEOUT_MS } from "./constants.js";
+import { API_VERSION, DEFAULT_BASE_URL, DEFAULT_SERVICE, DEFAULT_TIMEOUT_MS } from "./constants.js";
 import type { HttpMethod, RequestOptions, Transport } from "./core.js";
 import { createAuthApi, type AuthApi } from "./domains/auth.js";
 import { createContactsApi, type ContactsApi } from "./domains/contacts.js";
@@ -12,7 +12,7 @@ import { createTasksApi, type TasksApi } from "./domains/tasks.js";
 import { createViewsApi, type ViewsApi } from "./domains/views.js";
 import { ApiError, DecodeError, TransportError } from "./errors.js";
 import { excerpt, parseEnvelope } from "./envelope.js";
-import type { LoginResult } from "./models/index.js";
+import { LoginResultSchema, type LoginResult } from "./models/index.js";
 
 export type Fetch = (input: string | URL, init?: RequestInit) => Promise<Response>;
 
@@ -75,7 +75,9 @@ export class LpTrackerClient implements Transport {
     service: string = DEFAULT_SERVICE,
     options: ClientOptions = {},
   ): Promise<LoginResult> {
-    return new LpTrackerClient("", options).auth.login(login, password, service);
+    return new LpTrackerClient("", options).request(LoginResultSchema, "POST", "/login", {
+      body: { login, password, service, version: API_VERSION },
+    });
   }
 
   async requestRaw(method: HttpMethod, path: string, options: RequestOptions = {}): Promise<unknown> {

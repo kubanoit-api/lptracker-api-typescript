@@ -22,7 +22,7 @@ const lead = await client.leads.create({ contact_id: contact.id });
 await client.leads.addComment(lead.id, "hello");
 ```
 
-The token expires 24h after the last request. `client.setToken(token)` replaces it on an existing client.
+The token expires 24h after the last request. `client.auth.logout()` invalidates it on the server and clears it on the client; `client.setToken(token)` sets a new one.
 
 Endpoints without a typed wrapper go through `requestRaw` / `request`:
 

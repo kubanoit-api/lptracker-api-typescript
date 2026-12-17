@@ -63,11 +63,18 @@ describe("LpTrackerClient", () => {
     expect(client.token).toBe("fresh");
   });
 
-  test("auth.login and auth.logout are plain endpoints", async () => {
-    const { client, sent } = clientWith([ok({ token: "x" }), ok(true)]);
-    expect(await client.auth.login("a@b.c", "pw")).toEqual({ token: "x", account_id: null, expires_at: null });
+  test("logout clears the token on the client", async () => {
+    const { client, sent } = clientWith([ok(true)]);
     await client.auth.logout();
-    expect(routes(sent)).toEqual(["POST https://example.test/login", "POST https://example.test/logout"]);
+    expect(client.token).toBe("");
+    expect(routes(sent)).toEqual(["POST https://example.test/logout"]);
+    expect((sent[0]!.init.headers as Record<string, string>).token).toBe("tok");
+  });
+
+  test("logout keeps the token when the request fails", async () => {
+    const { client } = clientWith([{ body: JSON.stringify({ status: "error", errors: [{ code: 401, message: "not authorized" }] }) }]);
+    await client.auth.logout().catch(() => undefined);
+    expect(client.token).toBe("tok");
   });
 
   test("api error envelope is thrown", async () => {
